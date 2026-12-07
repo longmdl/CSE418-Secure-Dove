@@ -61,12 +61,13 @@ After our paired team's Milestone 3 attacks, we hardened SecureDove:
   locally (public/js/vendor/qrcode.js); nothing is sent to an external QR service.
 - Account actions are keyed on the immutable account id (JWT "sub"), not the
   username, so a renamed or replayed session can only affect its own account.
-- 2FA regeneration uses a pending secret confirm: the old code keeps working
+- 2FA regeneration uses a pending-secret confirm: the old code keeps working
   until a code from the new secret is verified.
 - Static file serving is confined to the public/ directory; path traversal
   (e.g. /public/../../etc/passwd) is rejected.
-  - Usernames are unique at the database layer (unique index), closing the
+- Usernames are unique at the database layer (unique index), closing the
   registration race that could create duplicate accounts.
+
 
 Regression tests:
   python3 tests/traversal/test_traversal.py          # traversal blocked (5/5)
