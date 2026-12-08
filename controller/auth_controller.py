@@ -1,7 +1,7 @@
 from util.response import Response
-from service.auth_service import get_user_profile, get_user_search, update_user_profile, check_current_totp, confirm_new_totp, TOTP_OK, TOTP_MISSING, TOTP_LOCKED, TOTP_NO_PENDING
+from service.auth_service import get_user_profile, get_user_search, update_user_profile, check_current_totp, check_password_change_stepup, confirm_new_totp, TOTP_OK, TOTP_MISSING, TOTP_LOCKED, TOTP_NO_PENDING, PW_MISSING, PW_INVALID
 from repository.auth_repository import enable_otp_db
-from util.auth import verify_jwt, extract_credentials, extract_totp_code
+from util.auth import verify_jwt, extract_credentials, extract_totp_code, extract_current_password
 
 
 def send_totp_failure(res, handler, result):
@@ -14,6 +14,12 @@ def send_totp_failure(res, handler, result):
     elif result == TOTP_NO_PENDING:
         res.set_status(400, "Bad Request")
         res.text("no new 2FA secret to confirm, regenerate 2FA first")
+    elif result == PW_MISSING:
+        res.set_status(403, "Forbidden")
+        res.text("current password required to change your password")
+    elif result == PW_INVALID:
+        res.set_status(403, "Forbidden")
+        res.text("current password is incorrect")
     else:
         res.set_status(403, "Forbidden")
         res.text("invalid 2FA code")
@@ -95,11 +101,12 @@ def auth_controller(request, handler):
             return
 
         credentials = extract_credentials(request)
-        if credentials[1] != "": #a new password needs the current 2FA code, a username-only change doesn't
+        if credentials[1] != "": #a new password needs step-up auth, a username-only change doesn't
             totp_code = credentials[2] if len(credentials) > 2 else None
-            totp_result = check_current_totp(user_id, totp_code)
-            if totp_result != TOTP_OK:
-                send_totp_failure(res, handler, totp_result)
+            current_password = extract_current_password(request)
+            stepup_result = check_password_change_stepup(user_id, totp_code, current_password)
+            if stepup_result != TOTP_OK:
+                send_totp_failure(res, handler, stepup_result)
                 return
 
         result = update_user_profile(user_id, request) #pass it on to service layer

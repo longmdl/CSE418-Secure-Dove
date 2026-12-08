@@ -94,12 +94,27 @@ async function handleSubmit(event) {
 
   // Only a password change needs the code; a username-only change doesn't.
   let totpCode = "";
+  let currentPassword = "";
   if (password !== "") {
-    totpCode = await getStepUpCode(
-      "Enter the code from your authenticator app to change your password."
-    );
-    if (totpCode === null) {
-      return;
+    const has2fa = storedUserSettings && storedUserSettings.totp_enabled;
+    if (has2fa) {
+      totpCode = await getStepUpCode(
+        "Enter the code from your authenticator app to change your password."
+      );
+      if (totpCode === null) {
+        return;
+      }
+    } else {
+      currentPassword = document.getElementById("currentPassword").value;
+      if (currentPassword === "") {
+        alertManager.newAlert(
+          "Enter your current password to change it.",
+          "error",
+          5000,
+          "Current password required"
+        );
+        return;
+      }
     }
   }
 
@@ -108,6 +123,9 @@ async function handleSubmit(event) {
   formData.append("password", password);
   if (totpCode) {
     formData.append("totp", totpCode); // must stay last, the server reads it after the password
+  }
+  if (currentPassword) {
+    formData.append("current_password", currentPassword); // step-up for non-2FA accounts; stays last
   }
 
   try {
@@ -300,13 +318,3 @@ closeDialogBtn.addEventListener("click", () => {
 
 fetchUserSettings();
 
-// document.getElementById("avatar").addEventListener("change", function (event) {
-//   const file = event.target.files[0];
-//   if (file) {
-//     const reader = new FileReader();
-//     reader.onload = function (e) {
-//       document.getElementById("avatar-preview").src = e.target.result;
-//     };
-//     reader.readAsDataURL(file);
-//   }
-// });

@@ -12,6 +12,8 @@ TOTP_MISSING = "missing"
 TOTP_INVALID = "invalid"
 TOTP_LOCKED = "locked"
 TOTP_NO_PENDING = "no_pending" #confirm_new_totp only: there's no new secret waiting
+PW_MISSING = "pw_missing"
+PW_INVALID = "pw_invalid"
 
 
 def check_current_totp(user_id, totp_code):
@@ -105,3 +107,18 @@ def update_user_profile(user_id, request):
     if result:
         update_chat_author(user_id, new_username)
     return result
+
+
+def check_password_change_stepup(user_id, totp_code, current_password):
+    # 2FA accounts prove it with the authenticator; accounts without 2FA
+    # must give their current password, so a bare session can't change it.
+    user = get_user_by_id_db(user_id)
+    if not user:
+        return PW_INVALID
+    if user.get("totp_secret"):
+        return check_current_totp(user_id, totp_code)
+    if not current_password:
+        return PW_MISSING
+    if not bcrypt.checkpw(current_password.encode(), user["password"]):
+        return PW_INVALID
+    return TOTP_OK

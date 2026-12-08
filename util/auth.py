@@ -96,4 +96,11 @@ def validate_password(password):
             
     return True
 
-
+def extract_current_password(request):
+    # reads current_password=... from the form body for the non-2FA password step-up
+    from urllib.parse import unquote_plus
+    for part in request.body.decode(errors="replace").split('&'):
+        key, _, value = part.partition('=')
+        if key == "current_password":
+            return unquote_plus(value)
+    return ""
